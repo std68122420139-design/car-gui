@@ -1,0 +1,168 @@
+import sys
+from PyQt6 import uic
+from PyQt6.QtWidgets import *
+from db_connect import db, cursor
+
+
+class MainWindow(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+        uic.loadUi('cms.ui', self)
+
+        self.id = 0
+
+        self.tb_car.setColumnWidth(0, 50)
+        self.tb_car.setColumnWidth(1, 150)
+        self.tb_car.setColumnWidth(2, 150)
+        self.tb_car.setColumnWidth(3, 100)
+        self.tb_car.setColumnWidth(4, 180)
+
+        self.show_all_cars()
+
+        self.btn_add.clicked.connect(self.insert_car)
+        self.btn_search.clicked.connect(self.search_car)
+        self.btn_clear.clicked.connect(self.clear)
+        self.btn_update.clicked.connect(self.update_car)
+        self.btn_delete.clicked.connect(self.delete_car)
+
+        self.tb_car.cellClicked.connect(self.selected_row)
+
+        self.btn_update.setEnabled(False)
+        self.btn_delete.setEnabled(False)
+
+    # -------- INSERT --------
+    def insert_car(self):
+        brand = self.txt_brand.text()
+        model = self.txt_model.text()
+        year = self.txt_year.text()
+        price = self.txt_price.text()
+
+        sql = "insert into car(brand, model, year, price) values(?, ?, ?, ?)"
+        values = (brand, model, year, price)
+
+        rs = cursor.execute(sql, values)
+        db.commit()
+
+        if rs.rowcount > 0:
+            QMessageBox.information(self, "Information", "Insert car successful!")
+            self.show_all_cars()
+        else:
+            QMessageBox.warning(self, "Warning", "Unable to insert car!")
+
+        self.clear()
+
+    # -------- UPDATE --------
+    def update_car(self):
+        try:
+            price = int(self.txt_price.text())
+        except:
+            QMessageBox.warning(self, "Warning", "Price must be a number!")
+            return
+
+        sql = "update car set price = ? where id = ?"
+        values = (price, self.id)
+
+        row = cursor.execute(sql, values)
+        db.commit()
+
+        if row.rowcount > 0:
+            QMessageBox.information(self, "Information", "Update car successful!")
+            self.show_all_cars()
+        else:
+            QMessageBox.warning(self, "Warning", "Unable to update car!")
+
+        self.clear()
+
+    # -------- DELETE --------
+    def delete_car(self):
+        sql = "delete from car where id = ?"
+        values = (self.id,)
+
+        row = cursor.execute(sql, values)
+        db.commit()
+
+        if row.rowcount > 0:
+            QMessageBox.information(self, "Information", "Delete car successful!")
+            self.show_all_cars()
+        else:
+            QMessageBox.warning(self, "Warning", "Unable to delete car!")
+
+        self.clear()
+
+    # -------- SELECT ROW --------
+    def selected_row(self):
+        row = self.tb_car.currentRow()
+
+        self.id = int(self.tb_car.item(row, 0).text())
+
+        self.txt_brand.setText(self.tb_car.item(row, 1).text())
+        self.txt_model.setText(self.tb_car.item(row, 2).text())
+        self.txt_year.setText(self.tb_car.item(row, 3).text())
+        self.txt_price.setText(self.tb_car.item(row, 4).text())
+
+        self.btn_update.setEnabled(True)
+        self.btn_delete.setEnabled(True)
+        self.btn_add.setEnabled(False)
+
+        self.txt_brand.setEnabled(False)
+        self.txt_model.setEnabled(False)
+        self.txt_year.setEnabled(False)
+
+    # -------- SEARCH --------
+    def search_car(self):
+        brand = self.txt_search.text()
+
+        sql = "select * from car where brand like ?"
+        values = (f"%{brand}%",)
+
+        cars = cursor.execute(sql, values).fetchall()
+        self.show_cars(cars)
+
+        self.txt_search.setText("")
+
+    # -------- SHOW ALL --------
+    def show_all_cars(self):
+        sql = "select * from car"
+        cars = cursor.execute(sql).fetchall()
+        self.show_cars(cars)
+
+    # -------- SHOW TABLE --------
+    def show_cars(self, cars):
+        self.tb_car.setRowCount(0)
+
+        row = 0
+        for car in cars:
+            self.tb_car.insertRow(row)
+
+            self.tb_car.setItem(row, 0, QTableWidgetItem(str(car[0])))
+            self.tb_car.setItem(row, 1, QTableWidgetItem(car[1]))
+            self.tb_car.setItem(row, 2, QTableWidgetItem(car[2]))
+            self.tb_car.setItem(row, 3, QTableWidgetItem(str(car[3])))
+            self.tb_car.setItem(row, 4, QTableWidgetItem(str(car[4])))
+
+            row += 1
+
+    # -------- CLEAR --------
+    def clear(self):
+        self.txt_brand.setText("")
+        self.txt_model.setText("")
+        self.txt_year.setText("")
+        self.txt_price.setText("")
+
+        self.txt_brand.setEnabled(True)
+        self.txt_model.setEnabled(True)
+        self.txt_year.setEnabled(True)
+
+        self.tb_car.clearSelection()
+
+        self.btn_add.setEnabled(True)
+        self.btn_update.setEnabled(False)
+        self.btn_delete.setEnabled(False)
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
